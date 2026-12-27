@@ -1,0 +1,4 @@
+Gemma is provided under and subject to the Gemma Terms of Use found at ai.google.dev/gemma/terms
+
+The model in this folder is a modified version of Gemma 3 270M: its vocabulary was reduced, it was fine-tuned to plan
+steps for the Freefall assistant, and it was converted and compressed. See training/README.md.

@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "freefall"
+version = "0.1.0"
+description = "Offline, voice-driven computer-use agent for Windows"
+license = { text = "GPL-3.0-only" }
+requires-python = ">=3.11"
+dependencies = [
+  "numpy",
+  "pillow",
+  "keyring",
+  "PySide6-Essentials>=6.7",
+  "faster-whisper>=1.2",
+  "tokenizers>=0.20,<1",
+  "onnx-asr[cpu,hub]>=0.13",
+  "chess>=1.11",
+  "sounddevice>=0.5",
+  "mss>=10; sys_platform == 'win32'",
+  "comtypes>=1.4; sys_platform == 'win32'",
+  "pynput>=1.8; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "pyinstaller"]
+
+[project.scripts]
+freefall = "freefall.cli:main"
+
+[project.gui-scripts]
+freefall-app = "freefall.app:main"
+
+[tool.setuptools]
+packages = ["freefall"]
+
+[tool.setuptools.package-data]
+freefall = ["ui/*", "pieces.npz", "planner/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,29 @@
+# Copy to config.toml (or pass --config PATH). Everything here is optional.
+
+mode = "offline"            # "offline" refuses any model server that is not on this PC
+
+[model]
+name = "qwen3-vl:4b-instruct"   # 2b: weak GPU / CPU, 8b: 10 GB+ VRAM
+base_url = "http://127.0.0.1:11434"
+context = 8192
+vision = "auto"             # auto: screenshot only when needed | always | never
+
+# Online alternative: any OpenAI-compatible endpoint. Screenshots leave your PC.
+# mode = "online"           (top of the file)
+# [model]
+# name = "your-model"
+# base_url = "https://your-provider.example/v1"
+# api_key_env = "FREEFALL_API_KEY"
+
+[voice]
+input = "ptt"               # ptt: hold the key | open: always listening
+ptt_key = "ctrl_r"          # pynput key name
+wake_word = "computer"      # with input = "open"; "" reacts to everything you say
+whisper = "parakeet"        # parakeet (25 European languages, fast) | a Whisper model: base, small, medium
+device = "auto"             # auto | cpu | cuda
+language = ""               # "" = detect; e.g. "en", "de", "fa"
+speak = true
+
+[agent]
+max_steps = 25
+extra_risky_words = []      # e.g. ["senden", "löschen"] if Windows is not in English

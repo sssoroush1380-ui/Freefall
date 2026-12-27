@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><title>Chess ready</title>
+<link rel=stylesheet href=/node_modules/chessground/assets/chessground.base.css><link rel=stylesheet href=/node_modules/chessground/assets/chessground.brown.css>
+<link rel=stylesheet href=/node_modules/chessground/assets/chessground.cburnett.css>
+<style>body{margin:0;background:#161512}#b{position:absolute;left:61.5px;top:23px;width:613px;height:613px}</style><div id=b></div>
+<script type=module>
+// The board Lichess uses, with its own animations and mouse handling. Legal moves only; Black answers at random.
+import {Chessground} from '/node_modules/chessground/dist/chessground.js';
+import {Chess} from '/node_modules/chess.js/dist/esm/chess.js';
+const game=new Chess(),bot=location.search.includes('bot'),dests=()=>{const d=new Map();for(const m of game.moves({verbose:true}))d.set(m.from,[...(d.get(m.from)||[]),m.to]);return d};
+const mine=[];const update=()=>cg.set({fen:game.fen(),turnColor:game.turn()=='w'?'white':'black',movable:{color:'white',dests:game.turn()=='w'?dests():new Map()}});
+const cg=Chessground(document.getElementById('b'),{fen:game.fen(),movable:{free:false,color:'white',dests:dests(),events:{after:(a,z)=>{
+ game.move({from:a,to:z,promotion:'q'});mine.push(a+z);document.title='Chess '+mine.join(' ');
+ if(bot){update();setTimeout(()=>{const m=game.moves({verbose:true});if(m.length){const x=m[m.length*7%m.length|0];game.move(x);update()}},300)}
+ else{const f=game.fen().replace(' b ',' w ').replace(/ [a-h][36] /,' - ');game.load(f);update()}}}}});
+</script>

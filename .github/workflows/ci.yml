@@ -1,0 +1,132 @@
+# In a private repository these machines cost minutes (Windows counts double).
+# So nothing runs unless the commit message asks for it: [test] for the quick checks, [test-ai] for the large model too.
+name: ci
+on:
+  push:
+    paths-ignore: ["**.md"]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    if: contains(github.event.head_commit.message, '[test')
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        run: ["-m pytest -q", "tests/windows_smoke.py desktop", "tests/windows_smoke.py speech", "tests/windows_smoke.py live", "tests/windows_smoke.py board", "tests/windows_smoke.py instant"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e .[dev]
+      - if: contains(matrix.run, 'board')
+        run: npm install --prefix tests --no-save chessground@9 chess.js@1
+      - run: python ${{ matrix.run }}
+  interface:
+    if: contains(github.event.head_commit.message, '[test')
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e .
+      - run: python tests/windows_ui.py shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots
+  installer:
+    if: contains(github.event.head_commit.message, '[test')
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - shell: cmd
+        run: |
+          set CI_NO_PAUSE=1
+          call Install.bat
+          if errorlevel 1 exit /b 1
+          set HOME_=%LOCALAPPDATA%\Programs\Freefall
+          if not exist "%USERPROFILE%\Desktop\Freefall.lnk" exit /b 1
+          cd /d %TEMP%
+          "%HOME_%\.venv\Scripts\python.exe" "%HOME_%\packaging\freefall_app.py" --selftest
+          type "%APPDATA%\Freefall\log.txt"
+          findstr /C:"SELFTEST OK" "%APPDATA%\Freefall\log.txt" || exit /b 1
+          echo --- an update, from another folder, without the small AI, while Freefall is running
+          robocopy "%GITHUB_WORKSPACE%" "%TEMP%\update" /E /XD .git planner >nul
+          echo # changed>> "%TEMP%\update\freefall\doctor.py"
+          start "" "%HOME_%\.venv\Scripts\pythonw.exe" "%HOME_%\packaging\freefall_app.py"
+          timeout /t 12 >nul 2>&1 || ping -n 12 127.0.0.1 >nul
+          call "%TEMP%\update\Install.bat" > "%TEMP%\update.txt"
+          type "%TEMP%\update.txt"
+          findstr /C:"1 files changed, nothing had to be downloaded" "%TEMP%\update.txt" || exit /b 1
+          if not exist "%HOME_%\freefall\planner\model.onnx.data" exit /b 1
+          set HF_HUB_OFFLINE=1
+          "%HOME_%\.venv\Scripts\python.exe" "%HOME_%\packaging\freefall_app.py" --selftest
+          findstr /C:"SELFTEST OK" "%APPDATA%\Freefall\log.txt"
+  app:
+    if: contains(github.event.head_commit.message, '[test')
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e . pyinstaller
+      - run: >
+          pyinstaller --noconfirm --windowed --paths . --name Freefall --icon freefall/ui/icon.ico
+          --add-data "freefall/ui;freefall/ui" --collect-data faster_whisper --collect-data onnx_asr --copy-metadata onnx-asr --add-data "freefall/pieces.npz;freefall" --add-data "freefall/planner;freefall/planner"
+          --collect-submodules comtypes --hidden-import keyring.backends.Windows
+          packaging/freefall_app.py
+      - name: Check that the packaged app has everything it needs
+        shell: pwsh
+        run: |
+          $p = Start-Process dist/Freefall/Freefall.exe --selftest -PassThru
+          $p | Wait-Process -Timeout 240 -ErrorAction Continue
+          Get-Content $env:APPDATA/Freefall/log.txt
+          if (-not (Select-String -Quiet "SELFTEST OK" $env:APPDATA/Freefall/log.txt)) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Freefall-Windows
+          path: dist
+  agent:
+    if: contains(github.event.head_commit.message, '[test-ai]')
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [plans, write, list, calculate]
+        model: ["gemma4:e4b"]
+    env:
+      MODEL: ${{ matrix.model }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e .
+      - name: Do the task with a real local model
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ProgressPreference = "SilentlyContinue"
+          Invoke-WebRequest https://ollama.com/download/ollama-windows-amd64.zip -OutFile ollama.zip
+          Expand-Archive ollama.zip C:\ollama
+          Start-Process C:\ollama\ollama.exe serve
+          Start-Sleep 5
+          C:\ollama\ollama.exe pull $env:MODEL 2>$null
+          python tests/windows_smoke.py ${{ matrix.task }} $env:MODEL
+          exit $LASTEXITCODE
