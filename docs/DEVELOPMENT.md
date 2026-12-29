@@ -10,7 +10,8 @@ py -m venv .venv
 .venv\Scripts\python packaging\freefall_app.py
 ```
 
-There is no Git LFS: the small AI (`freefall/planner/`, 97 MB) is an ordinary file in the repository. Most of the code and tests
+There is no Git LFS: the small AI (`freefall/planner/`, 97 MB) and tinyasr (`freefall/tiny/`, 82 MB) are ordinary files in the
+repository. Most of the code and tests
 also run on Linux and macOS; only controlling the PC needs Windows.
 
 `freefall --text` is a console version, configured by `config.toml` (see `config.example.toml`).
@@ -25,6 +26,11 @@ microphone > voice.py > session.py > agent.py
                                        4. look at the window, act, look again     windows.py, llm.py       slow offline
 ```
 
+**Two ears.** In English, Parakeet and tinyasr hear every sentence at the same time (`TwoEars` in `voice.py`). `Engine.judge` rates how
+much sense each text makes as a command; the second model only wins with a better one. While a question is open or during dictation
+Parakeet decides alone, so that a "yes" is never guessed. tinyasr is told which words to expect: keep those lists short, long ones made
+it worse. Persian uses tinyasr alone; Whisper is the fallback where its library doesn't load.
+
 Each stage hands on only what it can't do. Every click and key press goes through `Agent._act`, where `safety.py` decides
 whether to ask or refuse.
 
@@ -32,7 +38,8 @@ whether to ask or refuse.
 |---|---|
 | `app.py`, `ui/*.qml` | The bar, the drawings on the screen, the settings window (Qt Quick) |
 | `engine.py` | Threads: loads the models, runs the tasks, timers. Knows nothing about the interface |
-| `voice.py` | Cuts speech out of the microphone signal, recognises it (Parakeet, or Whisper for Persian), speaks replies |
+| `voice.py` | Cuts speech out of the microphone signal, recognises it, speaks replies |
+| `tinyasr.py` | The second speech model, through its C library |
 | `session.py` | Decides whether words are a new task, an answer, a correction or "stop" |
 | `agent.py` | The stages above, dictation, selected text, chess moves; the instructions for the large model |
 | `instant.py` | Commands understood by rules; checks on the large model's plans |
@@ -74,17 +81,20 @@ large model carry out tasks too (much longer).
 - **The orb:** after editing `ui/orb.frag`, compile it:
   `pyside6-qsb --glsl "100 es,120,150" --hlsl 50 --msl 12 -o freefall/ui/orb.frag.qsb freefall/ui/orb.frag` (needs PySide6-Addons).
 
+- **A newer tinyasr:** `packaging/build_tinyasr.sh` rebuilds the library and unpacks the models. Change the commit there and in
+  `freefall/tiny/NOTICE.txt`. On Linux the tests use the library that `FREEFALL_TINYASR` points to, and skip it otherwise.
+
 ## Make a package
 
 ```bash
 git archive --format=zip --prefix=Freefall/ -o Freefall.zip HEAD ':!training' ':!tests' ':!.github'
 ```
 
-If the small AI didn't change, add `':!freefall/planner'`: the update is then only a few hundred kilobytes, and the installer keeps
-the installed AI. Such a package is only for people who already have Freefall.
+If the models didn't change, add `':!freefall/planner' ':!freefall/tiny'`: the update is then only a few hundred kilobytes, and the
+installer keeps the installed ones. Such a package is only for people who already have Freefall.
 
 ## Licences
 
 The small AI is a modified Gemma 3 270M under the [Gemma Terms of Use](https://ai.google.dev/gemma/terms); keep
-`freefall/planner/NOTICE.txt` with it. Everything else is GPL-3.0, like python-chess, which it uses. By contributing you agree to
+`freefall/planner/NOTICE.txt` with it. tinyasr and its models are GPL-3.0 or later. Everything else is GPL-3.0, like python-chess, which it uses. By contributing you agree to
 share your changes under the same licence.

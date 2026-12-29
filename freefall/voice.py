@@ -8,10 +8,12 @@ import re
 import threading
 import time
 from concurrent.futures import Future, ThreadPoolExecutor
+from dataclasses import replace
 from typing import Callable
 
 import numpy as np
 
+from . import tinyasr
 from .config import VoiceConfig
 
 RATE = 16000
@@ -22,13 +24,60 @@ PARAKEET = ("nemo-parakeet-tdt-0.6b-v3", "istupakov/parakeet-tdt-0.6b-v3-onnx")
 PARAKEET_FILES = ["*.int8.onnx", "vocab.txt", "config.json"]
 
 
-def Transcriber(cfg: VoiceConfig, download: bool = False):
-    """Parakeet takes time in proportion to what was said; Whisper always as much as for 30 seconds, but knows Persian."""
-    return Parakeet(cfg, download) if cfg.whisper == "parakeet" else Whisper(cfg, download)
+def Transcriber(cfg: VoiceConfig, download: bool = False, judge: Callable[[str], int] | None = None):
+    """English: Parakeet and tinyasr together. Persian: tinyasr. Other European languages: Parakeet. Whisper is the fallback."""
+    if cfg.whisper == "tinyasr":
+        try:
+            return tinyasr.TinyEars("fa", threads=_cores())
+        except (OSError, AttributeError) as e:
+            print(f"tinyasr doesn't work here, using Whisper: {e}", flush=True)
+            return Whisper(replace(cfg, whisper="small"), download)
+    if cfg.whisper != "parakeet":
+        return Whisper(cfg, download)
+    main = Parakeet(cfg, download)
+    if judge and cfg.language in ("", "en") and tinyasr.available("en"):
+        try:
+            return TwoEars(main, tinyasr.TinyEars("en"), judge)
+        except (OSError, AttributeError) as e:
+            print(f"listening with one model only: {e}", flush=True)
+    return main
+
+
+def _cores() -> int:
+    return max(2, min(6, (os.cpu_count() or 4) // 2))  # real cores; more only get in each other's way
+
+
+class TwoEars:
+    """Two models hear the same sentence, and the one that heard something Freefall can act on is believed. In doubt it is
+    the first: it makes fewer mistakes in ordinary sentences. judge says how much sense a text makes, 0 to 3."""
+
+    def __init__(self, first, second, judge: Callable[[str], int]):
+        self._first, self._second, self._judge = first, second, judge
+        self._pool = ThreadPoolExecutor(1)
+
+    @property
+    def hint(self) -> str:
+        return self._second.hint
+
+    @hint.setter
+    def hint(self, words: str) -> None:
+        self._second.hint = words or ""
+
+    def transcribe(self, audio: np.ndarray, vad: bool = True) -> str:
+        other = self._pool.submit(self._second.transcribe, audio)
+        one = self._first.transcribe(audio)
+        try:
+            two = other.result(timeout=10)
+        except Exception as e:  # one good ear is enough
+            print(f"the second model failed: {e}", flush=True)
+            return one
+        return two if two and self._judge(two) > self._judge(one) else one
 
 
 def downloaded(name: str) -> bool:
     try:
+        if name == "tinyasr":
+            return tinyasr.available("fa")  # comes with Freefall
         if name == "parakeet":
             _parakeet_folder(False)
         else:
@@ -55,7 +104,7 @@ class Parakeet:
         import onnx_asr
         import onnxruntime
         options = onnxruntime.SessionOptions()
-        options.intra_op_num_threads = max(2, min(6, (os.cpu_count() or 4) // 2))  # real cores; more only get in each other's way
+        options.intra_op_num_threads = _cores()
         self.hint: str | None = None  # not used by this model
         self._lock = threading.Lock()
         self._model = onnx_asr.load_model(PARAKEET[0], _parakeet_folder(download), quantization="int8", sess_options=options,
@@ -72,7 +121,7 @@ class Whisper:
     def __init__(self, cfg: VoiceConfig, download: bool = False):
         from faster_whisper import WhisperModel
         self.language = cfg.language or None
-        self.hint: str | None = None  # words to expect
+        self.hint: str | None = None  # not used: a list of words makes Whisper repeat them
         self._detected: str | None = None
         self._lock = threading.Lock()
         device = cfg.device
@@ -105,8 +154,7 @@ class Whisper:
 
     def _run(self, audio, language, vad):
         segments, info = self._model.transcribe(audio, language=language, beam_size=1, vad_filter=vad,
-                                                condition_on_previous_text=False, without_timestamps=True,
-                                                initial_prompt=self.hint)
+                                                condition_on_previous_text=False, without_timestamps=True)
         return list(segments), info
 
 

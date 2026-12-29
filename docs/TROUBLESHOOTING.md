@@ -39,6 +39,7 @@ Windows found none.
 5. **It is talking itself.** While it speaks it can't hear you. Turn off **Speak replies**.
 6. **"Only when I say computer"** is on, under Voice.
 7. **Persian** needs the language set to فارسی.
+8. **It mishears single words?** Short commands are the hardest. A few more words help: "open Notepad please" instead of "Notepad".
 
 ## It hears but does nothing
 

@@ -5,7 +5,7 @@ moves while you watch. An independent take on the idea behind OpenAI's Skydive, 
 
 ![The Freefall bar on Windows](docs/bar.jpg)
 
-- **Just talk.** No key to hold and no wake word. English and German, with basic Persian.
+- **Just talk.** No key to hold and no wake word. English, German and Persian.
 - **Works offline.** Speech recognition and Freefall's own small AI run on your PC.
 - **No server needed.** If you want a stronger AI, the app talks directly to a provider with your own key.
 - **Asks first** before it sends, deletes, buys or installs.
@@ -55,7 +55,9 @@ It is an early version, so watch what it does and keep it away from banking.
 - **Understanding requests:** the small AI planned 94% of 88 everyday requests correctly that it had never seen, in about
   0.1 seconds each. The developer wrote those requests, as clean text. On the 70 that the large offline model `gemma4:e4b` can
   express too, the small AI got 93% right and the large one 43%.
-- **Hearing:** 0.1 to 0.6 seconds per sentence on slow test machines, measured with a computer voice.
+- **Hearing:** 0.1 to 0.6 seconds per sentence on slow test machines. On 90 recordings of people reading in each language, 5% of the
+  words were wrong in English and in German, and 10% in Persian. Short commands with a strong foreign accent are harder: of 270
+  spoken by computer voices that imitate one, 74% led to the right action.
 - **Chess:** 12 of 12 spoken moves were played on two browser boards.
 - **Looking at the screen** is the slow and less reliable part offline. It can do the wrong thing and still report success.
 
@@ -76,8 +78,8 @@ was made and how to train your own. Working on this with Claude? It reads [CLAUD
 ## Built with
 
 [Gemma 3](https://ai.google.dev/gemma/terms) (the small AI is a modified version, under the Gemma Terms of Use),
-[Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) and [faster-whisper](https://github.com/SYSTRAN/faster-whisper) for
-speech, [python-chess](https://github.com/niklasf/python-chess) (GPL-3.0), Qt for Python, ONNX Runtime and Ollama.
+[Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) and [tinyasr](https://github.com/dkaraush/tinyasr) (GPL-3.0 or later) for
+speech, [faster-whisper](https://github.com/SYSTRAN/faster-whisper) as a fallback, [python-chess](https://github.com/niklasf/python-chess) (GPL-3.0), Qt for Python, ONNX Runtime and Ollama.
 
 ## Licence
 

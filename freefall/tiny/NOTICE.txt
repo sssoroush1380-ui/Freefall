@@ -1,0 +1,9 @@
+tinyasr by dkaraush, https://github.com/dkaraush/tinyasr, commit 39021c5372df3d311c9968583c60331e03ab097b
+Licence: GNU General Public License, version 3 or later (see LICENSE in the main folder of Freefall).
+
+tinyasr.dll        built from that source without changes, by packaging/build_tinyasr.sh
+en-ru-uk.tzf       its model for English, Russian and Ukrainian; Freefall uses it for English
+fa.tzf             its model for Persian
+silero_vad.onnx    Silero VAD, MIT licence, https://github.com/snakers4/silero-vad
+
+The speech models were trained mainly on YODAS v3 (ESPnet, CC BY 3.0).

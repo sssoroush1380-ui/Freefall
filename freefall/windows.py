@@ -347,6 +347,12 @@ class WindowsDesktop:
         subprocess.Popen(["explorer.exe", "shell:AppsFolder\\" + self._apps[match]])
         return match
 
+    def knows_app(self, name: str) -> bool:
+        """Is there an installed app of exactly this name? Safe from any thread."""
+        squash = lambda t: re.sub(r"[^\w]+", "", t.lower())
+        want = squash(name)
+        return bool(want) and any(want == squash(n) or want in map(squash, n.split()) for n in list(self._apps or ()))
+
     def load_apps(self) -> None:
         """Ahead of time and on any thread: asking Windows for the list takes seconds."""
         with self._apps_lock:

@@ -2,20 +2,25 @@
 from __future__ import annotations
 
 import queue
+import re
 import threading
 import time
 from typing import Callable
 
-from . import chess
+from . import chess, instant
 from .agent import SYSTEM, Agent
 from .llm import Model, ModelError
-from .session import Session
+from .session import Session, is_stop, normalise
 from .instant import Shared
 from .planner import Planner
 from .settings import Settings, folder, get_key
 
 
-CHESS_WORDS = "Knight to f3. e2 to e4. Bishop takes c6. Queen to d5. Castle kingside. Pawn to a4."
+# Words the listening models should expect. Short lists: long ones made them worse.
+CHESS_WORDS = "Knight Bishop Rook Queen King Pawn Castle kingside takes f3 e4 e2 c6 d5 d1 e5 b1 c3 h5"
+USUAL_WORDS = {"": "Chrome Notepad Word Excel EndNote SPSS Stata PubMed YouTube Outlook",
+               "fa": "کروم ورد اکسل یوتیوب تلگرام نوت‌پد پاورپوینت ماشین حساب باز کن ببند ذخیره کن کپی کن برگرد برو پایین بالا صدا زیاد کم "
+                     "تایمر ترجمه سرچ تب پنجره دیکته"}
 
 
 class Engine:
@@ -33,6 +38,7 @@ class Engine:
         self.listener = self.speaker = self.takeover = None
         self._voice_lock = threading.Lock()
         self._warm = ""
+        self._chess_seen = -1e9  # when a chess window was last in front
 
     def start(self) -> None:
         threading.Thread(target=self._agent_loop, daemon=True, name="agent").start()
@@ -58,10 +64,37 @@ class Engine:
         self.emit("mic", state=state)
         if state == "listening" and self.listener:
             title = self._desktop.title().lower() if self._desktop else ""
-            playing = "chess" in title or "schach" in title or time.monotonic() - self.memory.used < 900
-            self.listener.hint(CHESS_WORDS if playing else None)
+            if any(w in title for w in ("chess", "schach", "شطرنج")) or time.monotonic() - self.memory.used < 900:
+                self._chess_seen = time.monotonic()
+            playing = time.monotonic() - self._chess_seen < 60
+            self.listener.hint(CHESS_WORDS if playing else USUAL_WORDS.get(self.settings.language, USUAL_WORDS[""]))
         if state == "listening" and self._model and self.settings.mode == "online":
             threading.Thread(target=self._model[1].prepare, daemon=True).start()
+
+    def judge(self, text: str) -> int:
+        """How much sense a heard sentence makes as a command, 0 to 3. Decides between the two listening models."""
+        if self.shared.dictating or self.session.waiting:
+            return 0  # free text, or a yes that must not be read into something else: the more careful model decides
+        if not text or re.search(r"[\u0400-\u04ff\u0600-\u06ff]", text):
+            return 0  # it slipped into another alphabet
+        if is_stop(text):
+            return 3
+        if chess.parse(text):
+            return 3 if time.monotonic() - self._chess_seen < 900 else 1
+        if self.shared.numbers and instant.number(text) is not None or normalise(text) in self.shared.shortcuts:
+            return 3
+        command = instant.split(text)[0]
+        if command:
+            if command.kind in ("open", "switch"):
+                known = command.arg in instant.SITES or command.arg in instant.BROWSERS or \
+                    bool(self._desktop and self._desktop.knows_app(command.arg))
+                return 3 if known else 1
+            return 1 if command.kind in ("click", "type") else 3  # these fit any words
+        if self.planner:
+            steps, sure = self.planner.plan("", "", text)
+            if sure > 0.9 and steps and not steps[0].startswith(("ignore", "click", "ask", "open")):
+                return 2
+        return 0
 
     # --- input from the user ---
 
@@ -135,7 +168,7 @@ class Engine:
             self.speaker = Speaker()
         ok = True
         try:
-            listener = Listener(cfg, Transcriber(cfg), self.session.hear, lambda: self.session.expecting,
+            listener = Listener(cfg, Transcriber(cfg, judge=self.judge), self.session.hear, lambda: self.session.expecting,
                                 lambda: bool(self.speaker and self.speaker.speaking.is_set()), self.log,
                                 on_level=lambda v: self.emit("level", value=v),
                                 on_state=self._mic)

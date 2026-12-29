@@ -87,7 +87,7 @@ jobs:
       - run: pip install -e . pyinstaller
       - run: >
           pyinstaller --noconfirm --windowed --paths . --name Freefall --icon freefall/ui/icon.ico
-          --add-data "freefall/ui;freefall/ui" --collect-data faster_whisper --collect-data onnx_asr --copy-metadata onnx-asr --add-data "freefall/pieces.npz;freefall" --add-data "freefall/planner;freefall/planner"
+          --add-data "freefall/ui;freefall/ui" --collect-data faster_whisper --collect-data onnx_asr --copy-metadata onnx-asr --add-data "freefall/pieces.npz;freefall" --add-data "freefall/planner;freefall/planner" --add-data "freefall/tiny;freefall/tiny"
           --collect-submodules comtypes --hidden-import keyring.backends.Windows
           packaging/freefall_app.py
       - name: Check that the packaged app has everything it needs

@@ -590,6 +590,11 @@ def selftest() -> int:
     chess.Memory()
     import chess as rules
     assert chess.best_move(rules.Board(), 0.2)
+    from . import tinyasr
+    import numpy as np
+    for language in ("en", "fa"):
+        assert tinyasr.available(language)
+        tinyasr.TinyEars(language).transcribe(np.zeros(16000, np.float32))
     from .planner import Planner
     import time
     planner = Planner()

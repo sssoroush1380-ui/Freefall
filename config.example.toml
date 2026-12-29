@@ -19,7 +19,7 @@ vision = "auto"             # auto: screenshot only when needed | always | never
 input = "ptt"               # ptt: hold the key | open: always listening
 ptt_key = "ctrl_r"          # pynput key name
 wake_word = "computer"      # with input = "open"; "" reacts to everything you say
-whisper = "parakeet"        # parakeet (25 European languages, fast) | a Whisper model: base, small, medium
+whisper = "parakeet"        # parakeet (European languages) | tinyasr (Persian) | a Whisper model: base, small, medium
 device = "auto"             # auto | cpu | cuda
 language = ""               # "" = detect; e.g. "en", "de", "fa"
 speak = true

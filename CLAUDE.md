@@ -21,8 +21,9 @@ together, the tests and common changes. `docs/TROUBLESHOOTING.md` lists known pr
   when the owner agreed to it.
 - `safety.py` and the checks in `Agent._act` protect the user. Don't weaken them to make something work.
 - Prefer rules (`instant.py`) over the small AI, and the small AI over the large model: each step is far slower than the one before.
-- `freefall/planner/` holds a 90 MB file. Commit it only when the small AI was really retrained, since every version stays in the
-  history.
+- `freefall/planner/` and `freefall/tiny/` hold files of 40 to 90 MB. Commit them only when a model really changed, since every version
+  stays in the history.
+- A "yes" to a safety question is only taken from the main speech model. Keep it that way (`Engine.judge`).
 - `training/exam.txt` and `final_exam.txt` were used for tuning. `third_exam.txt` has been used once. For an honest new score, write new
   requests before looking at any mistakes.
 - `tokenizers` must stay below version 1, and dependencies are listed only in `pyproject.toml`: changing them makes every user

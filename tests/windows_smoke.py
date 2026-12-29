@@ -83,17 +83,34 @@ def synth(text):
     return np.frombuffer(bytes(stream.GetData()), np.int16).astype(np.float32) / 32768
 
 
+def listening(d, session):
+    """The app's own engine as the judge between the two listening models."""
+    from freefall.engine import USUAL_WORDS, Engine
+    from freefall.settings import Settings
+    from freefall.voice import Transcriber, TwoEars
+    engine = Engine(Settings(), lambda *a, **k: None, None)
+    engine._desktop, engine.session = d, session
+    engine._load_planner()
+    d.load_apps()
+    voice = Settings().config().voice
+    Transcriber(voice, download=True)
+    stt = Transcriber(voice, judge=engine.judge)
+    assert isinstance(stt, TwoEars), "the second model is missing"
+    stt.hint = USUAL_WORDS[""]
+    return engine, stt
+
+
 def live():
     """An open microphone, no keys: noise and phantom words do nothing, spoken commands are carried out."""
     from freefall.agent import Agent
     from freefall.session import Session
     from freefall.settings import Settings
-    from freefall.voice import BLOCK, RATE, Listener, Transcriber
+    from freefall.voice import BLOCK, RATE, Listener
     cfg = Settings().config()
     assert cfg.voice.input == "open" and cfg.voice.wake_word == ""
-    Transcriber(cfg.voice, download=True)
-    session, states = Session(), []
-    ear = Listener(cfg.voice, Transcriber(cfg.voice), session.hear, lambda: session.expecting, lambda: False, print,
+    session, states, d = Session(), [], WindowsDesktop()
+    _, stt = listening(d, session)
+    ear = Listener(cfg.voice, stt, session.hear, lambda: session.expecting, lambda: False, print,
                    on_state=states.append)
     ear.start_worker()
     rng = np.random.default_rng(1)
@@ -112,7 +129,6 @@ def live():
     room(synth("Thank you."))
     time.sleep(8)
     assert session.tasks.empty(), session.tasks.get()
-    d = WindowsDesktop()
     agent = Agent(cfg, d, None, session, lambda s: print(">", s), print)
     for words, app in (("Open Notepad.", "notepad"), ("Open Calculator.", "calc")):
         start = time.time()
@@ -137,15 +153,16 @@ def board():
     from freefall.agent import Agent
     from freefall.session import Session
     from freefall.settings import Settings
-    from freefall.voice import Transcriber
+    from freefall.engine import CHESS_WORDS
     cfg = Settings().config()
-    stt = Transcriber(cfg.voice, download=True)
     here = Path(__file__).parent
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(here))
     handler.log_message = lambda *a: None
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     d, session, memory = WindowsDesktop(), Session(), chess.Memory()
+    engine, stt = listening(d, session)
+    engine._chess_seen, stt.hint = time.monotonic(), CHESS_WORDS
     agent = Agent(cfg, d, None, session, lambda s: (print(">", s), "computer?" in s and session.hear("yes")), print, memory=memory)
     edge = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
     slow = []
@@ -287,6 +304,8 @@ def instant():
     say("switch to Notepad")
     assert front("notepad")
     say("volume up")
+    say("Open Calculator, no wait, Notepad.")
+    assert front("notepad")
     say("open Calculator and switch to Notepad")
     assert front("notepad")
     say("Open Chrome and go to example.com.")
@@ -314,6 +333,18 @@ def speech():
             if line == lines[0]:
                 assert "notepad" in text.lower().replace(" ", "") and "hello world" in text.lower()
         if name == "parakeet":
+            from freefall.engine import CHESS_WORDS, USUAL_WORDS
+            from freefall.tinyasr import TinyEars
+            second = TinyEars("en")
+            for line in lines:
+                second.hint = CHESS_WORDS if "f3" in line or "d5" in line else USUAL_WORDS[""]
+                audio = synth(line)
+                start = time.perf_counter()
+                text = second.transcribe(audio)
+                print(f"small tinyasr {len(audio) / RATE:.1f}s of speech in {time.perf_counter() - start:.2f}s: {line!r} -> {text!r}")
+                if line == lines[0]:
+                    assert "notepad" in text.lower().replace(" ", "") and "hello world" in text.lower()
+            assert TinyEars("fa").transcribe(np.zeros(RATE, np.float32)) == ""
             rng = np.random.default_rng(0)
             for what, noise in (("silence", np.zeros(RATE)), ("hiss", rng.normal(0, 0.05, RATE)), ("hum", 0.2 * np.sin(np.arange(RATE) / 20))):
                 print(f"{what}: {stt.transcribe(noise.astype(np.float32))!r}")

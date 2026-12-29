@@ -36,7 +36,7 @@ freefall-app = "freefall.app:main"
 packages = ["freefall"]
 
 [tool.setuptools.package-data]
-freefall = ["ui/*", "pieces.npz", "planner/*"]
+freefall = ["ui/*", "pieces.npz", "planner/*", "tiny/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

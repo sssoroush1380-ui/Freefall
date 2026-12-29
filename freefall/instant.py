@@ -31,7 +31,7 @@ _TRAILERS = re.compile(r"[, ]+(?:please|for me|now|right now|thanks|thank you|bi
 
 def clean(text: str) -> str:
     """People don't talk in commands: take away the politeness around them."""
-    text = text.strip().rstrip(".!?،").strip()
+    text = text.replace("\u200c", " ").strip().rstrip(".!?،؟").strip()
     while True:
         shorter = _TRAILERS.sub("", _FILLERS.sub("", text, 1), 1).strip()
         if shorter == text or not shorter:

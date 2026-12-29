@@ -82,7 +82,8 @@ game it learns what the pieces look like. When a pawn promotes, choose the piece
 "make a move" and it picks one; it asks first, because such help against people is cheating.
 
 **Languages.** English works best and has the most commands. German is understood for everyday requests. For Persian choose فارسی
-under **Voice**; it uses a different, slower speech model and fewer commands.
+under **Voice**; it has its own speech model, which comes with Freefall. There are fewer instant commands in Persian, and English
+names of programs are sometimes misheard.
 
 ## Settings
 

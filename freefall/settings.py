@@ -6,6 +6,7 @@ import os
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 
+from . import tinyasr
 from .config import Config, ModelConfig, VoiceConfig
 
 PROVIDERS = {
@@ -64,7 +65,7 @@ class Settings:
             else ModelConfig(name=self.offline_model)
         voice = VoiceConfig(input="open" if self.always_listen else "ptt",
                             wake_word="computer" if self.wake_word else "", ptt_key=self.ptt_key,
-                            whisper="small" if self.language == "fa" else "parakeet", speak=self.speak, language=self.language)
+                            whisper="parakeet" if self.language != "fa" else "tinyasr" if tinyasr.available("fa") else "small", speak=self.speak, language=self.language)
         return Config(mode=self.mode, model=model, voice=voice).validate()
 
 

@@ -207,7 +207,7 @@ Window {
                            on: app.speakReplies; onToggled: v => app.setSpeak(v) }
                 Label { visible: app.busy || app.setupFailed; width: parent.width; text: app.setupText; color: app.setupFailed ? Theme.coral : Theme.soft }
                 Section { text: "Language" }
-                Body { font.pixelSize: 13; text: "Automatic tells English, German and 23 other European languages apart. Persian uses another, slower speech model." }
+                Body { font.pixelSize: 13; text: "Automatic tells English, German and 23 other European languages apart. For Persian, choose فارسی: it has its own speech model." }
                 Choice { model: [{value: "", label: "Automatic"}, {value: "en", label: "English"}, {value: "de", label: "Deutsch"}, {value: "fa", label: "فارسی"}]
                          value: app.language; onChosen: v => app.setLanguage(v) }
                 Section { visible: !app.alwaysListen; text: "Key to hold while speaking" }

@@ -39,6 +39,11 @@ class Session:
         self._lock = threading.Lock()
 
     @property
+    def waiting(self) -> bool:
+        """A question is open."""
+        return self._waiting
+
+    @property
     def expecting(self) -> bool:
         """True when speech needs no wake word: a task is running or asked something."""
         return self._busy or self.attentive

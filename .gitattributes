@@ -1,1 +1,5 @@
 *.bat text eol=crlf
+*.tzf binary
+*.dll binary
+*.onnx binary
+*.data binary

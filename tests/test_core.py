@@ -794,3 +794,61 @@ def test_a_change_of_mind_is_heard_before_anything_happens():
         assert instant.corrected(plain) == plain
     from freefall.planner import Planner
     assert Planner().plan("", "", "Search for hotels in Rome no wait in Venice")[0] == ["search google: hotels in Venice"]
+
+
+class Ear:
+    def __init__(self, text): self.text, self.hint = text, ""
+    def transcribe(self, audio, vad=True):
+        if isinstance(self.text, Exception):
+            raise self.text
+        return self.text
+
+
+def ears():
+    from freefall.engine import Engine
+    from freefall.settings import Settings
+    from freefall.voice import TwoEars
+    e = Engine(Settings(), lambda *a, **k: None, None)
+    e._desktop = type("D", (), {"knows_app": staticmethod(lambda n: n in ("notepad", "stata"))})()
+    e._load_planner()
+    return e, lambda a, b: TwoEars(Ear(a), Ear(b), e.judge).transcribe(None)
+
+
+def test_two_ears_believe_the_one_that_makes_sense():
+    e, hear = ears()
+    assert hear("Скольдам.", "Scroll down.") == "Scroll down."
+    assert hear("Open NoteCard.", "Open Notepad.") == "Open Notepad." and hear("Open Notepad.", "Open notecad") == "Open Notepad."
+    assert hear("Until that.", "Undo that.") == "Undo that." and hear("Shop.", "Stop.") == "Stop."
+    e._chess_seen = time.monotonic()  # a chess window is in front
+    assert hear("Not to F3.", "Knight to f3.") == "Knight to f3."
+    # in ordinary sentences the first one decides, also when the second hears nothing or fails
+    assert hear("She told me about it yesterday.", "She sold me a boat yesterday.") == "She told me about it yesterday."
+    assert hear("Make a table of my costs", "") == "Make a table of my costs" and hear("Hello there", OSError("broken")) == "Hello there"
+
+
+def test_a_yes_is_never_guessed_by_the_second_ear():
+    e, hear = ears()
+    e.session.begin(); e.session.open_question()
+    assert hear("Yesterday.", "Yes.") == "Yesterday." and hear("No.", "Yes.") == "No."
+    e.session.end(); e.shared.dictating = True
+    assert hear("Close the wound with care.", "Close window.") == "Close the wound with care."
+
+
+def test_persian_uses_tinyasr_and_reads_joined_words():
+    from freefall import tinyasr
+    from freefall.settings import Settings
+    assert Settings(language="fa").config().voice.whisper == ("tinyasr" if tinyasr.available("fa") else "small")
+    assert Settings(language="de").config().voice.whisper == "parakeet"
+    assert instant.parse("ساعت چنده؟") == instant.Command("time")
+    assert instant.parse("ماشین‌حساب رو باز کن").arg == "ماشین حساب"
+
+
+def test_tinyasr_library():
+    import os
+    from freefall import tinyasr
+    if not tinyasr.available("en"):
+        pytest.skip("set FREEFALL_TINYASR to the library to test it here")
+    e = tinyasr.TinyEars("en")
+    e.hint = "Knight f3"
+    assert e.transcribe(np.zeros(16000, np.float32)) == "" and e.transcribe(np.full(400, np.nan, np.float32)) == ""
+    assert tinyasr.TinyEars("fa").transcribe(np.random.default_rng(0).normal(0, 0.05, 16000).astype(np.float32)) == ""
